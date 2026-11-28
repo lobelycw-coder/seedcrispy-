@@ -11,6 +11,13 @@ def _b(name: str, default: str = "false") -> bool:
     return os.getenv(name, default).strip().lower() in {"1", "true", "yes"}
 
 
+def _i(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, default))
+    except ValueError:
+        return default
+
+
 def _f(name: str, default: float) -> float:
     try:
         return float(os.getenv(name, default))
@@ -43,6 +50,25 @@ class Config:
     tron_api: str = os.getenv("TRON_API", "https://api.trongrid.io").rstrip("/")
     tron_key: str = os.getenv("TRON_KEY", "")
     sol_rpc: str = os.getenv("SOL_RPC", "https://api.mainnet-beta.solana.com")
+
+    price_api: str = os.getenv(
+        "PRICE_API", "https://api.coingecko.com/api/v3/simple/price"
+    )
+    price_ttl: int = _i("PRICE_TTL", 300)
+    price_ids: list[str] = field(
+        default_factory=lambda: [
+            x.strip()
+            for x in os.getenv(
+                "PRICE_IDS", "bitcoin,ethereum,binancecoin,matic-network,tron,solana"
+            ).split(",")
+            if x.strip()
+        ]
+    )
+
+    batch_size: int = _i("BATCH_SIZE", 100)
+    batch_flush_ms: int = _i("BATCH_FLUSH_MS", 400)
+    batch_buffer_max: int = _i("BATCH_BUFFER_MAX", 5000)
+    btc_bulk: bool = _b("BTC_BULK")
 
     sweep_enabled: bool = _b("SWEEP_ENABLED")
     sweep_evm_key: str = os.getenv("SWEEP_EVM_KEY", "")
