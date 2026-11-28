@@ -29,10 +29,11 @@ def main() -> None:
     s.add_argument("--end", type=int, default=2**32)
     s.add_argument("--threads", type=int)
 
-    p = sub.add_parser("solve")
+p = sub.add_parser("solve")
     p.add_argument("--template", required=True)
+    p.add_argument("--known-address", help="stop when this address appears")
     p.add_argument("--limit", type=int, default=50)
-
+    
     sub.add_parser("bot")
 
     a = ap.parse_args()
@@ -49,12 +50,25 @@ def main() -> None:
         return
 
     if a.cmd == "solve":
+        from bip_utils import Bip39SeedGenerator
+        from chains import CHAINS
+        from core.derive import derive
+
+        target = a.known_address.strip() if a.known_address else None
         for i, phrase in enumerate(partial.solve(a.template)):
+            if target:
+                seed = Bip39SeedGenerator(phrase).Generate()
+                addrs = {CHAINS[c].normalize(x) for c, x in derive(seed)}
+                if target not in addrs:
+                    if i % 5000 == 0:
+                        print(f"  {i} checked", end="\r")
+                    continue
+                print(f"\nMATCH: {phrase}")
+                break
             print(phrase)
             if i + 1 >= a.limit:
                 break
-        return
-
+                
     if a.source == "corpus":
         if not a.corpus:
             raise SystemExit("--corpus required")
