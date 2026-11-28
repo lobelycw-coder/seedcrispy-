@@ -10,7 +10,10 @@ from bot import license
 from config import cfg
 from core import store
 from core.worker import Scanner
-from sources import corpus, partial, random_seeds, weak32
+from sources import partial
+from sources.corpus import CorpusSource
+from sources.random_seeds import RandomSource
+from sources.weak32 import Weak32Source
 
 router = Router()
 _current: Scanner | None = None
@@ -23,12 +26,12 @@ def _guard(msg: Message) -> bool:
 @router.message(Command("start"))
 async def start(msg: Message) -> None:
     await msg.answer(
-        "seedhunter\n\n"
+        "seedcrispy\n\n"
         "/license KEY — activate\n"
         "/scan random|corpus|weak32\n"
         "/solve word word ? word ...\n"
         "/status /hits /stop\n\n"
-        "Random scanning finds dust. Corpus and weak32 find wallets."
+        "Random finds dust. Corpus and weak32 find wallets."
     )
 
 
@@ -55,12 +58,11 @@ async def scan(msg: Message, command: CommandObject) -> None:
         path = cfg.db_path.parent / "corpus.txt"
         if not path.exists():
             return await msg.answer(f"put a seed dump at {path}")
-        src = lambda: corpus.iter_seeds(path, int(store.get_cursor("corpus", "0")))
+        src = CorpusSource(path, int(store.get_cursor("corpus", "0")), cursor="corpus")
     elif mode == "weak32":
-        start = int(store.get_cursor("weak32", "0"))
-        src = lambda: weak32.iter_range(start, 2**32)
+        src = Weak32Source(int(store.get_cursor("weak32", "0")), 2**32, cursor="weak32")
     elif mode == "random":
-        src = lambda: ((i, random_seeds.generate()) for i in range(2**63))
+        src = RandomSource()
     else:
         return await msg.answer("modes: random | corpus | weak32")
 
@@ -132,6 +134,8 @@ async def fallback(msg: Message) -> None:
 
 
 async def main() -> None:
+    if not cfg.bot_token:
+        raise SystemExit("BOT_TOKEN missing in .env")
     cfg.ensure_dirs()
     license.seed_from_env(cfg.license_keys)
     bot = Bot(cfg.bot_token)
