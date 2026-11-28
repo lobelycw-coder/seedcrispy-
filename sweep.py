@@ -53,3 +53,26 @@ async def sweep_evm(mnemonic: str, usd: float) -> str | None:
             res = await _rpc(client, url, "eth_sendRawTransaction", [_raw(signed)])
             return res.get("result")
     return None
+    
+    if __name__ == "__main__":
+    import argparse
+    from pathlib import Path
+
+    from indexer.bloom import open_bloom
+
+    ap = argparse.ArgumentParser("sweep")
+    ap.add_argument("--check-addresses", required=True, help="file, one address per line")
+    ap.add_argument("--chain", default="btc")
+    args = ap.parse_args()
+
+    bloom = open_bloom(Path(cfg.bloom_dir) / f"{args.chain}.bloom")
+    if not bloom:
+        raise SystemExit(f"no index at {cfg.bloom_dir}/{args.chain}.bloom — run build-index")
+    hit = 0
+    with open(args.check_addresses) as f:
+        for line in f:
+            addr = line.strip()
+            if addr and bloom.check(addr):
+                hit += 1
+                print(addr)
+    print(f"{hit} funded of the checked set")
