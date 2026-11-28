@@ -1,8 +1,3 @@
-"""Milk Sad / Trust Wallet style 32-bit MT19937 seed enumeration.
-
-std::mt19937 seeded with a single uint32 via init_genrand. Python's random
-module uses init_by_array and will NOT match, so MT is reimplemented here.
-"""
 from __future__ import annotations
 
 from typing import Iterator
@@ -14,6 +9,8 @@ _MATRIX_A = 0x9908B0DF
 
 
 class MT19937:
+    """std::mt19937 with init_genrand. Python's random uses init_by_array and differs."""
+
     def __init__(self, seed: int) -> None:
         self.mt = [0] * _N
         self.mt[0] = seed & 0xFFFFFFFF
@@ -43,10 +40,17 @@ class MT19937:
 
 def mnemonic_from_seed32(seed32: int) -> str:
     mt = MT19937(seed32)
-    entropy = b"".join(mt.next32().to_bytes(4, "big") for _ in range(8))  # 256 bits
+    entropy = b"".join(mt.next32().to_bytes(4, "big") for _ in range(8))
     return Bip39MnemonicGenerator().FromEntropy(entropy)
 
 
-def iter_range(start: int, end: int) -> Iterator[tuple[int, str]]:
-    for s in range(start, end):
-        yield s, mnemonic_from_seed32(s)
+class Weak32Source:
+    """Enumerate a 32-bit MT19937 seed range (Milk Sad / Trust Wallet shape)."""
+
+    def __init__(self, start: int, end: int) -> None:
+        self.start = start
+        self.end = end
+
+    def __iter__(self) -> Iterator[tuple[int, str]]:
+        for s in range(self.start, self.end):
+            yield s, mnemonic_from_seed32(s)
