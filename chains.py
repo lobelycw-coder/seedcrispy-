@@ -40,4 +40,4 @@ DERIVE_PLAN: list[tuple[str, list[str]]] = [
     ("sol", ["sol"]),
 ]
 
-DEFAULT_ADDRESS_COUNT = 120
+DEFAULT_ADDRESS_COUNT = 20
