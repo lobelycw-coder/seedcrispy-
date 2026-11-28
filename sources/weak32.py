@@ -47,10 +47,14 @@ def mnemonic_from_seed32(seed32: int) -> str:
 class Weak32Source:
     """Enumerate a 32-bit MT19937 seed range (Milk Sad / Trust Wallet shape)."""
 
-    def __init__(self, start: int, end: int) -> None:
+    def __init__(self, start: int, end: int, cursor: str | None = None) -> None:
         self.start = start
         self.end = end
+        self.cursor = cursor
 
     def __iter__(self) -> Iterator[tuple[int, str]]:
         for s in range(self.start, self.end):
+            if self.cursor and s % 5000 == 0:
+                from core import store
+                store.set_cursor(self.cursor, str(s))
             yield s, mnemonic_from_seed32(s)
