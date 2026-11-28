@@ -1,0 +1,55 @@
+"""EVM auto-sweep. BTC/TRON/SOL are left to manual import by design."""
+from __future__ import annotations
+
+import asyncio
+
+import httpx
+from bip_utils import Bip39SeedGenerator
+from eth_account import Account
+
+from config import cfg
+from core.derive import derive
+
+RPC_FOR = {"eth": cfg.evm_rpc, "bsc": cfg.bsc_rpc, "polygon": cfg.polygon_rpc}
+
+
+async def _rpc(client: httpx.AsyncClient, url: str, method: str, params: list) -> dict:
+    r = await client.post(url, json={"jsonrpc": "2.0", "id": 1, "method": method,
+                                     "params": params})
+    r.raise_for_status()
+    return r.json()
+
+
+async def sweep_evm(mnemonic: str, usd: float) -> str | None:
+    if usd < cfg.sweep_min_usd or not cfg.sweep_evm_key:
+        return None
+    seed = Bip39SeedGenerator(mnemonic).Generate()
+    privs = {}
+    for chain, addr in derive(seed):
+        if chain in RPC_FOR:
+            privs[addr] = chain
+
+    acct = Account.from_key(cfg.sweep_evm_key)
+    async with httpx.AsyncClient(timeout=30) as client:
+        for addr, chain in privs.items():
+            url = RPC_FOR[chain]
+            bal = await _rpc(client, url, "eth_getBalance", [addr, "latest"])
+            wei = int(bal.get("result", "0x0"), 16)
+            if wei == 0:
+                continue
+            gp = int((await _rpc(client, url, "eth_gasPrice", []))["result"], 16)
+            gas = 21000
+            value = wei - gp * gas
+            if value <= 0:
+                continue
+            nonce = int((await _rpc(client, url, "eth_getTransactionCount",
+                                    [acct.address, "pending"]))["result"], 16)
+            tx = {"nonce": nonce, "gasPrice": gp, "gas": gas, "to": acct.address,
+                  "value": value, "chainId": int((await _rpc(client, url, "eth_chainId",
+                                                             []))["result"], 16),
+                  "from": acct.address}
+            signed = acct.sign_transaction(tx)
+            res = await _rpc(client, url, "eth_sendRawTransaction",
+                             ["0x" + signed.raw_transaction.hex().removeprefix("0x")])
+            return res.get("result")
+    return None
