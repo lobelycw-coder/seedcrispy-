@@ -4,20 +4,19 @@ from __future__ import annotations
 import itertools
 from typing import Iterator
 
-from bip_utils import Bip39ChecksumError, Bip39MnemonicValidator, Bip39WordsNum
+from bip_utils import Bip39ChecksumError, Bip39Languages, Bip39MnemonicValidator
 from bip_utils.bip.bip39 import Bip39WordsListGetter
 
-WORDLIST = Bip39WordsListGetter().GetByLanguage(
-    __import__("bip_utils").Bip39Languages.ENGLISH
-).GetWordsList()
+WORDLIST = Bip39WordsListGetter().GetByLanguage(Bip39Languages.ENGLISH).GetWordsList()
 VALIDATOR = Bip39MnemonicValidator()
+GAP = {"?", "*", "_"}
 
 
 def solve(template: str) -> Iterator[str]:
     words = template.lower().split()
     if len(words) not in (12, 15, 18, 21, 24):
         raise ValueError("template must have 12/15/18/21/24 slots")
-    gaps = [i for i, w in enumerate(words) if w in {"?", "*", "_"}]
+    gaps = [i for i, w in enumerate(words) if w in GAP]
     if not gaps:
         yield " ".join(words)
         return
