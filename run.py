@@ -7,7 +7,10 @@ from pathlib import Path
 from config import cfg
 from core import store
 from core.worker import Scanner
-from sources import corpus, partial, random_seeds, weak32
+from sources import partial
+from sources.corpus import CorpusSource
+from sources.random_seeds import RandomSource
+from sources.weak32 import Weak32Source
 
 
 def main() -> None:
@@ -55,18 +58,16 @@ def main() -> None:
     if a.source == "corpus":
         if not a.corpus:
             raise SystemExit("--corpus required")
-        offset = int(store.get_cursor("corpus", "0"))
-        src = lambda: corpus.iter_seeds(Path(a.corpus), offset)
+        src = CorpusSource(a.corpus, int(store.get_cursor("corpus", "0")))
     elif a.source == "weak32":
-        src = lambda: weak32.iter_range(a.start, a.end)
+        src = Weak32Source(a.start, a.end)
     else:
-        src = lambda: ((i, random_seeds.generate()) for i in range(2**63))
+        src = RandomSource()
 
-    scanner = Scanner(src, a.threads)
     try:
-        asyncio.run(scanner.run())
+        asyncio.run(Scanner(src, a.threads).run())
     except KeyboardInterrupt:
-        print("\ninterrupted", scanner.stats)
+        print("\ninterrupted")
 
 
 if __name__ == "__main__":
